@@ -35,12 +35,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = ecoShareBackend.onAuthStateChanged((user) => {
-      setCurrentUser(user);
-      setLoading(false);
-    });
+    let active = true;
+    let unsubscribe = () => {};
 
-    return () => unsubscribe();
+    const fallbackTimer = window.setTimeout(() => {
+      if (active) {
+        setLoading(false);
+      }
+    }, 2500);
+
+    try {
+      unsubscribe = ecoShareBackend.onAuthStateChanged((user) => {
+        if (!active) return;
+        window.clearTimeout(fallbackTimer);
+        setCurrentUser(user);
+        setLoading(false);
+      });
+    } catch (err) {
+      console.error('Auth listener setup failed:', err);
+      window.clearTimeout(fallbackTimer);
+      setLoading(false);
+    }
+
+    return () => {
+      active = false;
+      window.clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
   }, []);
 
   const login = async (email: string, password: string) => {

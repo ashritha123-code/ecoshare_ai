@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { firebaseAuth } from '../services/firebaseClient';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 
@@ -27,11 +29,55 @@ export default function Home() {
 
   const [appState, setAppState] = useState<'splash' | 'onboarding' | 'auth' | 'app'>('splash');
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
 
   const [selectedResourceId, setSelectedResourceId] = useState<string | null>(null);
   const [activeChatId, setActiveChatId] = useState<string>('');
   const [activeMapRequestId, setActiveMapRequestId] = useState<string | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
+
+  // Guarded Firebase Auth check + 2.5s fallback so splash never hangs if Firebase is slow/offline
+  useEffect(() => {
+    let mounted = true;
+    let unsubscribe = () => {};
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (!mounted) return;
+      setAppState((prev) => {
+        if (prev !== 'splash') return prev;
+        return currentUserRef.current || firebaseAuth.currentUser ? 'app' : 'onboarding';
+      });
+    }, 2500);
+
+    try {
+      unsubscribe = onAuthStateChanged(
+        firebaseAuth,
+        (fbUser) => {
+          if (!mounted) return;
+          if (!fbUser) {
+            setAppState((prev) => (prev === 'app' ? 'auth' : prev));
+          }
+        },
+        (err) => {
+          console.error('Firebase onAuthStateChanged error:', err);
+          if (!mounted) return;
+          window.clearTimeout(fallbackTimer);
+          setAppState((prev) => (prev === 'splash' ? 'onboarding' : prev));
+        }
+      );
+    } catch (err) {
+      console.error('Failed to attach Firebase onAuthStateChanged:', err);
+      window.clearTimeout(fallbackTimer);
+      setAppState((prev) => (prev === 'splash' ? 'onboarding' : prev));
+    }
+
+    return () => {
+      mounted = false;
+      window.clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
+  }, []);
 
   // Sync auth state cleanly inside useEffect (never during render)
   useEffect(() => {
@@ -42,6 +88,13 @@ export default function Home() {
       setAppState('auth');
     }
   }, [appState, currentUser, loading]);
+
+  const handleSplashFinish = useCallback(() => {
+    setAppState((prev) => {
+      if (prev !== 'splash') return prev;
+      return currentUserRef.current || firebaseAuth.currentUser ? 'app' : 'onboarding';
+    });
+  }, []);
 
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.read).length;
@@ -190,17 +243,7 @@ export default function Home() {
   };
 
   if (appState === 'splash') {
-    return (
-      <Splash
-        onFinish={() => {
-          if (currentUser) {
-            setAppState('app');
-          } else {
-            setAppState('onboarding');
-          }
-        }}
-      />
-    );
+    return <Splash onFinish={handleSplashFinish} />;
   }
 
   if (appState === 'onboarding') {

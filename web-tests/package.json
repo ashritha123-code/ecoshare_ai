@@ -1,0 +1,14 @@
+{
+  "name": "ecoshare-web-tests",
+  "version": "1.0.0",
+  "description": "Selenium WebDriver E2E test runner and 320+ QA test case Excel reporter for EcoShare AI",
+  "main": "run_web_e2e.js",
+  "scripts": {
+    "test": "node run_web_e2e.js"
+  },
+  "dependencies": {
+    "chromedriver": "latest",
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.27.0"
+  }
+}

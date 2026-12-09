@@ -17,6 +17,26 @@ next-env.d.ts
 .env.test.local
 .env.production.local
 .env*.local
+serviceAccountKey.json
+**/serviceAccountKey.json
+
+# Python backend & QA suites
+venv/
+backend/venv/
+mobile-tests/venv/
+load-tests/venv/
+web-tests/node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Android Studio / Gradle
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+android-app/.idea/
+android-app/app/google-services.json
 
 # Vercel & Firebase local caches/logs
 .vercel

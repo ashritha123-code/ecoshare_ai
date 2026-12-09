@@ -1,0 +1,13 @@
+# Python & Virtual Environment
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Secrets & Firebase Admin credentials
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+*firebase-adminsdk*.json

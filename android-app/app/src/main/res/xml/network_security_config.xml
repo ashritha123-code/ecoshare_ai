@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Allow cleartext HTTP traffic for local FastAPI demo testing
+        (e.g., http://10.0.2.2:8000 on Android Emulator or http://<LAPTOP_IP>:8000 on a phone).
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

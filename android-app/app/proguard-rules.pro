@@ -1,0 +1,1 @@
+# EcoShare AI ProGuard rules
