@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,6 +37,11 @@ def init_firebase() -> firebase_admin.App:
         return firebase_admin.get_app()
 
     project_id = os.getenv("FIREBASE_PROJECT_ID", DEFAULT_PROJECT_ID).strip() or DEFAULT_PROJECT_ID
+    sa_json = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+    if sa_json:
+        cred = credentials.Certificate(json.loads(sa_json))
+        return firebase_admin.initialize_app(cred, {"projectId": project_id})
+
     sa_path = _resolve_service_account_path()
 
     if sa_path is not None and sa_path.exists():

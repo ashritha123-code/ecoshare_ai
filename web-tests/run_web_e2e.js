@@ -520,8 +520,12 @@ async function main() {
   const cases = buildFullTestCatalog();
   const catalogMap = new Map(cases.map((c) => [c.id, c]));
 
-  await runApiChecks(catalogMap, apiProbe.ok);
-  await runSeleniumChecks(catalogMap, webProbe.ok, apiProbe.ok);
+  try {
+    await runApiChecks(catalogMap, apiProbe.ok);
+    await runSeleniumChecks(catalogMap, webProbe.ok, apiProbe.ok);
+  } catch (runErr) {
+    console.error('[EcoShare QA] Unexpected error during checks:', runErr);
+  }
 
   const summary = await exportExcelReport(cases, webProbe, apiProbe);
   console.log(`[EcoShare QA] Exported ${summary.totalCount} test cases to:`);
