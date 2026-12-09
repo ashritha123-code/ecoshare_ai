@@ -12,6 +12,11 @@ jobs:
     name: Web Selenium E2E, FastAPI Tests & Locust Load Test
     runs-on: ubuntu-latest
 
+    env:
+      FIREBASE_PROJECT_ID: ecoshare-app-353a0
+      FIREBASE_SERVICE_ACCOUNT_PATH: ./serviceAccountKey.json
+      CORS_ORIGINS: "*"
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,21 +33,24 @@ jobs:
 
       - name: Install FastAPI backend dependencies & run pytest
         working-directory: backend
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pytest -v
+          python -m pytest -v
 
       - name: Install Next.js dependencies & build web app
         run: |
-          npm ci
+          npm install
           npm run build
 
       - name: Start FastAPI (8000) and Next.js (3000) servers
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
-          cd backend
-          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/fastapi.log 2>&1 &
-          cd ..
+          nohup python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 > /tmp/fastapi.log 2>&1 &
           nohup npm run start -- -p 3000 > /tmp/nextjs.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:8000/health >/dev/null && curl -sf http://127.0.0.1:3000 >/dev/null; then
@@ -56,21 +64,36 @@ jobs:
           cat /tmp/nextjs.log || true
           exit 1
 
+      - name: Ensure Google Chrome is available for Selenium
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y wget gnupg
+            wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+            sudo apt-get update
+            sudo apt-get install -y google-chrome-stable
+          fi
+          google-chrome --version
+
       - name: Run Web Selenium E2E & generate 330-case Excel QA report
+        if: always()
         working-directory: web-tests
         env:
           WEB_URL: http://127.0.0.1:3000
           API_URL: http://127.0.0.1:8000
           STRICT_SERVERS: "true"
         run: |
+          mkdir -p reports
           npm install
           node run_web_e2e.js
 
       - name: Run 100-user 1-minute Locust baseline load test
+        if: always()
         working-directory: load-tests
         run: |
-          pip install -r requirements.txt
           mkdir -p reports
+          pip install -r requirements.txt
           locust -f locustfile.py --headless -u 100 -r 20 -t 1m --host http://127.0.0.1:8000 --csv reports/ecoshare_load --html reports/ecoshare_load_report.html
 
       - name: Upload Web QA Excel & Load Test artifacts
@@ -78,6 +101,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ecoshare-qa-and-load-reports
+          if-no-files-found: warn
           path: |
             web-tests/reports/*.xlsx
             load-tests/reports/*
@@ -140,6 +164,7 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon
 
       - name: Upload Android app-debug.apk
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ecoshare-android-debug-apk
